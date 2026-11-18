@@ -4,23 +4,14 @@ Release date: 2026-11-11
 
 ## Release candidate 2
 
-This prerelease is published from the `feature-autoupdate` branch for testing
-the GitHub release updater and its prerelease-selection preference. It does not
+This prerelease is published from the `feature-autoupdate` branch. It does not
 move the stable `latest` container tag.
 
 ### Included changes
 
-- Added the **Include published prereleases** checkbox to **Settings → Updates**.
-- The Updates page lists all eligible trusted releases in version order and
-  provides a separate action to update to each newer release.
-- The Updates page lists all eligible trusted releases and provides a separate
-  update action for each newer version.
-- Checkbox changes submit immediately without a separate Save button.
-- Preference remains persisted in `system_settings` and protected by CSRF.
-- Stable releases remain the default; published beta and release-candidate
-  releases are opt-in.
-- Added `docs/UPDATER.md` and updated updater, architecture, deployment,
-  restart, implementation-plan, and release documentation.
+- Application updates and restoration of earlier versions use
+  `deploy/update-from-github.sh <immutable-version>`; database backup/recovery
+  remains a separate workflow.
 - Published container images use the immutable `0.3.5-rc2` tag; `latest` remains
   pointed at the newest stable release.
 
@@ -81,10 +72,10 @@ implementation was validated through release candidates 0.3.4-rc1 through
 - `0.3.4-rc3`: release-line reconciliation and version persistence fixes.
 - `0.3.4-rc4`: dedicated MCP aggregation tool and PostgreSQL timeout fix.
 
-## Updater documentation
+## Deployment documentation
 
-See [`UPDATER.md`](UPDATER.md) for GitHub release selection, prerelease opt-in,
-immutable version tags, and safe volume-preserving update procedures.
+Use the deployment scripts and [`deploy/README.md`](../deploy/README.md) for
+immutable version tags and safe volume-preserving update procedures.
 
 ---
 
@@ -268,7 +259,7 @@ Install exactly version 0.3.3:
 - Persisted recovery job state outside the database being replaced so status and
   diagnostics survive recovery of an older dump.
 
-## Container management and repository layout
+## Repository layout
 
 - Added the unified `hamqtt.sh` launcher for Podman or Docker on Unix-like hosts,
   with start, stop, update, rebuild, status, logs, engine selection, and dry-run

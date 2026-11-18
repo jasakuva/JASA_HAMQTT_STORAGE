@@ -36,8 +36,8 @@ The application must preserve source data while also extracting useful structure
 - `[x]` Historical graph view with Plotly interaction, range selection, and numeric downsampling.
 - `[x]` Historical CSV export for selected Home Assistant entities and MQTT fields.
 - `[x]` Podman Compose deployment for local development/Linux-style containers.
-- `[x]` GitHub release updater with persisted prerelease opt-in on the Updates
-  page and stable-only `latest` image semantics.
+- `[x]` Operator-controlled immutable-tag deployment scripts for stable and
+  earlier application-version restoration.
 - `[~]` Health, logging, migration, and test foundations; integration coverage and production operations remain.
 
 ### Not in the first implementation unless explicitly approved
@@ -209,6 +209,7 @@ static/
 - `[x]` Add focused Settings subpages for authentication, data sources, logs, and backups.
 - `[x]` Add an authenticated Settings page for listing and downloading portable database dumps from a read-only repository mount.
 - `[x]` Add authenticated staged dump upload, isolated validation, durable recovery coordination, maintenance gating, pre-restore rollback backup, automatic rollback, and recovery audit metadata as specified in `docs/BACKUP_RECOVERY.md`.
+- `[x]` Keep application version and container management out of the web UI; use the operator-controlled immutable-tag deployment script for updates and application-version restoration.
 - `[~]` Production authorization, secure-cookie policy, HTTPS termination, throttling, and external secret management remain deployment hardening work.
 - [ ] Add integration tests using disposable services.
 - [ ] Add reconnect, malformed payload, duplicate message, and migration tests.

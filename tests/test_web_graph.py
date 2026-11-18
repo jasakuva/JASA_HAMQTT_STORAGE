@@ -151,3 +151,27 @@ def test_settings_template_compiles():
     environment.get_template("settings.html")
     environment.get_template("backup_files.html")
     environment.get_template("maintenance.html")
+
+
+def test_dashboard_contains_original_workspace_status_indicators():
+    with open("templates/dashboard.html", encoding="utf-8") as template:
+        content = template.read()
+
+    assert "Workspace status" in content
+    assert "Web application" in content
+    assert "PostgreSQL + pgvector" in content
+    assert "Ingestion workers" in content
+    assert "Operational" in content
+    assert "Online" in content
+    assert "Connected" in content
+    assert "Running" in content
+
+
+def test_web_has_no_update_or_container_status_routes():
+    app = web.create_app()
+    rules = {rule.rule for rule in app.url_map.iter_rules()}
+
+    assert "/api/system/updates" not in rules
+    assert "/api/containers" not in rules
+    assert "/settings/updates" not in rules
+    assert "/settings/containers/restart/<service>" not in rules

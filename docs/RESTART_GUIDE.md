@@ -16,7 +16,7 @@ The current application includes:
 - Normalized MQTT current values and historical observations.
 - MQTT topic overview and topic history pages.
 - Field-specific MQTT value history linked to the originating raw message.
-- Main dashboard counters, workspace status, live MQTT feed, and sampled Home Assistant snapshot.
+- Main dashboard counters, live MQTT feed, and sampled Home Assistant snapshot.
 - Interactive historical graphs and CSV export for selected HA entities and MQTT fields, with Zigbee2MQTT bridge/system topics omitted from their shared selector catalog.
 - Redis-backed dashboard cache documented in [`DASHBOARD_DATA_FLOW.md`](DASHBOARD_DATA_FLOW.md).
 - Local web authentication with first-run setup, hashed passwords, sessions, logout, and CSRF-protected forms.
@@ -24,8 +24,7 @@ The current application includes:
 - PostgreSQL 17-compatible pgBackRest backup service with full/differential schedule profiles, retention profiles, portable custom-format dumps, and recorded backup errors.
 - Alembic database migrations.
 - Basic parser tests and documentation validation.
-- GitHub release updater with persisted stable/prerelease selection on the
-  Updates settings page; see [`UPDATER.md`](UPDATER.md).
+- Operator-controlled application deployment through the deployment scripts.
 
 ## 2. Important files
 
@@ -209,8 +208,8 @@ Likely next tasks include:
 - Add HA/MQTT linking workflows.
 - Improve authorization boundaries, secure cookies, HTTPS deployment, throttling, and secret management.
 - Improve production backup, monitoring, and integration-test documentation.
-- Continue updater execution/rollback integration work while preserving the
-  current safe migration and volume behavior.
+- Continue deployment and recovery hardening while preserving the current safe
+  migration and volume behavior.
 
 When adding a feature, update both `docs/IMPLEMENTATION_PLAN.md` and this guide if the startup process, important files, or current behavior changes.
 

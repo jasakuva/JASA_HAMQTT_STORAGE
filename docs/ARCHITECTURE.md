@@ -37,15 +37,12 @@ Browser ─────────HTTP────────► Flask web ─
 ChatGPT/Codex ◄── read-only MCP ── MCP service ──► same PostgreSQL database
 ```
 
-### GitHub release updater
+### Application deployment
 
-The Flask web layer exposes the authenticated Updates page and its
-`POST /settings/updates` preference route. The page reads the persisted
-prerelease preference from `system_settings`; changing the checkbox submits the
-form immediately and keeps CSRF protection enabled. The GitHub provider returns
-published stable releases by default and includes published prereleases only
-when the preference is enabled. See [`UPDATER.md`](UPDATER.md) for operational
-and deployment details.
+The web layer does not expose application-version or container-management
+controls. Application deployment and restoration use the operator-controlled
+`deploy/update-from-github.sh` script. Database backup and recovery remain
+separate application services.
 
 ### Web authentication
 

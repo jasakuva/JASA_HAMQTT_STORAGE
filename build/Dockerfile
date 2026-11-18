@@ -24,7 +24,10 @@ COPY static ./static
 COPY config/alembic.ini ./alembic.ini
 COPY migrations ./migrations
 
-RUN pip install --no-cache-dir --upgrade pip && \
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends podman docker.io && \
+    rm -rf /var/lib/apt/lists/* && \
+    pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 EXPOSE 8000

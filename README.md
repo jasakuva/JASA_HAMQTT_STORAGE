@@ -26,7 +26,7 @@ Repository: [github.com/jasakuva/JASA_HAMQTT_STORAGE](https://github.com/jasakuv
 - MQTT topic overview with topic IDs, topic names, message counts, and recent messages.
 - MQTT topic history with parsed fields, current values, observations, and raw message history.
 - Field-specific value history linked to each observation's originating raw MQTT message.
-- Main dashboard with PostgreSQL counts, compact workspace status, live MQTT feed, and sampled Home Assistant state snapshot.
+- Main dashboard with PostgreSQL counts, live MQTT feed, and sampled Home Assistant state snapshot.
 - Redis-backed dashboard cache that keeps the live UI responsive without replacing PostgreSQL history.
 - Interactive Plotly graphs for up to four historical HA entities or MQTT fields, with stable `1h`, `6h`, `1d`, and `all` range controls.
 - CSV export for up to ten historical HA entities or MQTT fields.
@@ -38,9 +38,7 @@ Repository: [github.com/jasakuva/JASA_HAMQTT_STORAGE](https://github.com/jasakuv
 - PostgreSQL 17-compatible pgBackRest full and differential backup service with schedule/retention profiles, portable custom-format dumps, backup history, and error reporting.
 - Authenticated portable-dump upload, validation, recovery, rollback, and maintenance mode through a dedicated recovery service.
 - Published GHCR images and a self-contained first-install script for Linux Docker hosts.
-- GitHub release updater with an Updates-page checkbox for immediate opt-in to
-  published prerelease versions; the preference is persisted in `system_settings`.
-  The page lists eligible releases and allows selecting a specific newer version.
+- Operator-controlled version deployment through the documented deployment scripts.
 - SQLAlchemy models and Alembic migrations.
 - Basic JSON API and `/health` endpoint.
 
@@ -337,12 +335,11 @@ The version can be supplied as the first argument or changed in
 [`compose.github.yml`](compose.github.yml), preserves named data volumes,
 pulls all version-matched images before downtime, removes only recognized
 HAMQTT containers, waits for PostgreSQL and Redis, runs database migrations,
-and starts application services only after migration succeeds. If the GitHub
+and starts all application services only after migration succeeds. If the GitHub
 packages are private, authenticate first with `docker login ghcr.io`.
 
-Use `HAMQTT_ENGINE=podman` or `HAMQTT_ENGINE=docker`, or pass `--engine`, to
-override automatic engine selection. `--dry-run` prints mutating commands
-without executing them.
+To update or restore an earlier application version, run the deployment script
+directly with an immutable tag. Database backup/recovery remains separate.
 
 For a first installation, build the required images with `update`:
 
@@ -425,7 +422,7 @@ Only run the volume removal command when a complete development reset is intende
 - [`docs/OPENAI_SECURE_MCP_TUNNEL.md`](docs/OPENAI_SECURE_MCP_TUNNEL.md) — connect the private MCP service to ChatGPT through the OpenAI Secure MCP Tunnel.
 - [`docs/CHATGPT_MCP_NGROK_SETUP.md`](docs/CHATGPT_MCP_NGROK_SETUP.md) — alternative temporary ngrok connection for ChatGPT.
 - [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md) — current security review and release limitations.
-- [`docs/UPDATER.md`](docs/UPDATER.md) — GitHub release selection, prerelease opt-in, and safe update behavior.
+- [`deploy/README.md`](deploy/README.md) — operator-controlled deployment and version restoration.
 
 ## License
 

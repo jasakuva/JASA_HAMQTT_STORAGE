@@ -23,7 +23,7 @@ call :require_image localhost/hamqtt-backup-pgbackrest:dev
 if errorlevel 1 goto :missing_images
 
 echo [2/5] Starting PostgreSQL and Redis...
-podman-compose up -d --no-deps postgres redis
+podman-compose --in-pod false up -d --no-deps postgres redis
 if errorlevel 1 goto :failed
 
 echo [3/5] Waiting for PostgreSQL and Redis...
@@ -34,12 +34,12 @@ if errorlevel 1 goto :failed
 
 rem Safe on every start: Alembic applies only migrations that are missing.
 echo [4/5] Checking database migrations...
-podman-compose run --rm --no-deps migrate
+podman-compose --in-pod false run --rm --no-deps migrate
 if errorlevel 1 goto :failed
 
 rem Avoid the podman-compose nested depends_on startup bug.
 echo [5/5] Starting application services...
-podman-compose up -d --no-deps web mqtt-ingestor ha-ingestor mcp cleanup backup recovery
+podman-compose --in-pod false up -d --no-deps web mqtt-ingestor ha-ingestor mcp cleanup backup recovery
 if errorlevel 1 goto :failed
 
 echo.

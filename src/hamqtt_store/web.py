@@ -25,8 +25,6 @@ from .services.recovery import (
     request_recovery,
     stage_upload,
 )
-from .services.updater_client import UpdaterUnavailable, create_job, get_releases, get_status, rollback_job
-from .services.versioning import is_upgrade
 from .services.ingestion import should_skip_mqtt_parsing
 from .db import (
     HAConnection,
@@ -304,7 +302,11 @@ def create_app():
                 "mqtt_messages": session.scalar(select(func.count(MQTTMessage.id))) or 0,
                 "links": session.scalar(select(func.count(ObjectLink.id))) or 0,
             }
-        return render_template("dashboard.html", counts=counts, latest_mqtt=get_dashboard_messages())
+        return render_template(
+            "dashboard.html",
+            counts=counts,
+            latest_mqtt=get_dashboard_messages(),
+        )
 
     @app.get("/api/dashboard/latest-mqtt")
     def latest_mqtt():
@@ -493,46 +495,6 @@ def create_app():
                 }.get(request.form.get("kind"), "authentication")
             else:
                 return redirect(url_for("settings_view", section="authentication"))
-        if section == "updates":
-            with SessionLocal() as session:
-                update_setting = session.scalar(
-                    select(SystemSetting).where(SystemSetting.setting_key == "update_preferences")
-                )
-                update_preferences = update_setting.setting_value if update_setting else {}
-                include_prereleases = bool(update_preferences.get("include_prereleases", False))
-                if request.method == "POST" and request.form.get("kind") == "update_preferences":
-                    setting = update_setting or SystemSetting(
-                        setting_key="update_preferences", setting_value={}, is_secret=False
-                    )
-                    if update_setting is None:
-                        session.add(setting)
-                    setting.setting_value = {"include_prereleases": bool(request.form.get("include_prereleases"))}
-                    session.commit()
-                    return redirect(url_for("settings_updates_view"))
-            update_status = {
-                "self_update_supported": False,
-                "error": "Updater service is unavailable",
-                "current_version": settings.hamqtt_version,
-                "version_known": settings.hamqtt_version != "dev",
-            }
-            releases = []
-            try:
-                update_status = get_status(include_prereleases=include_prereleases)
-                releases = get_releases(include_prereleases=include_prereleases)
-                current_version = update_status.get("current_version", settings.hamqtt_version)
-                for release in releases:
-                    release["update_available"] = is_upgrade(current_version, release.get("version"))
-            except UpdaterUnavailable as exc:
-                update_status["error"] = str(exc)
-            update_status.setdefault("current_version", settings.hamqtt_version)
-            update_status.setdefault("version_known", settings.hamqtt_version != "dev")
-            return render_template(
-                "updates.html",
-                settings_section="updates",
-                update_status=update_status,
-                releases=releases,
-                include_prereleases=include_prereleases,
-            )
         if section not in {"authentication", "data-sources", "backups"}:
             return redirect(url_for("settings_view", section="authentication"))
         with SessionLocal() as session:
@@ -687,52 +649,6 @@ def create_app():
             backup_size=backup_size,
             auth_user=auth_user,
         )
-
-    @app.route("/settings/updates", methods=["GET", "POST"])
-    def settings_updates_view():
-        return settings_view("updates")
-
-    @app.get("/api/system/updates")
-    def system_update_status():
-        with SessionLocal() as session:
-            setting = session.scalar(
-                select(SystemSetting).where(SystemSetting.setting_key == "update_preferences")
-            )
-            preferences = setting.setting_value if setting else {}
-        include_prereleases = bool(preferences.get("include_prereleases", False))
-        try:
-            status = get_status(include_prereleases=include_prereleases)
-            release = get_latest_release(include_prereleases=include_prereleases)
-        except UpdaterUnavailable as exc:
-            return jsonify({"self_update_supported": False, "error": str(exc)}), 503
-        return jsonify({"status": status, "release": release})
-
-    @app.post("/api/system/updates")
-    def start_system_update():
-        target_version = request.form.get("target_version", "").strip()
-        if not target_version:
-            return jsonify({"error": "target_version is required"}), 400
-        try:
-            with SessionLocal() as session:
-                setting = session.scalar(
-                    select(SystemSetting).where(SystemSetting.setting_key == "update_preferences")
-                )
-                preferences = setting.setting_value if setting else {}
-            return jsonify(
-                create_job(
-                    target_version,
-                    include_prereleases=bool(preferences.get("include_prereleases", False)),
-                )
-            ), 202
-        except UpdaterUnavailable as exc:
-            return jsonify({"error": str(exc)}), 503
-
-    @app.post("/api/system/updates/<int:job_id>/rollback")
-    def rollback_system_update(job_id: int):
-        try:
-            return jsonify(rollback_job(job_id)), 202
-        except UpdaterUnavailable as exc:
-            return jsonify({"error": str(exc)}), 503
 
     @app.post("/settings/backup/run/<backup_type>")
     def run_backup_now(backup_type):

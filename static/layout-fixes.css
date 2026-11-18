@@ -143,6 +143,7 @@
 @media (max-width:700px){.mqtt-feed-row{grid-template-columns:72px minmax(0,1fr);gap:4px 8px}.mqtt-feed-message{grid-column:2}.mqtt-feed-topic{grid-column:2}.mqtt-feed-row time{grid-row:1 / span 2}}
 @media (max-width:560px){.ha-snapshot-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.ha-snapshot-value{grid-column:1;text-align:left}.ha-snapshot-time{grid-column:2;grid-row:1 / span 2}}
 .standalone-shell{grid-template-columns:minmax(0,1fr)}.standalone-shell .content-shell{width:100%}.standalone-shell main{min-height:100vh;padding:18px;background:var(--bg)}
+.container-table{width:100%;min-width:900px;border-collapse:collapse;font-size:12px}.container-table th,.container-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}.container-table th{color:var(--muted);font-size:10px;letter-spacing:.04em;text-transform:uppercase}.container-table td:last-child{width:1%;white-space:nowrap}.container-table form{margin:0}.compact-service-status .workspace-status-data{grid-template-columns:1fr}.compact-service-status .workspace-status-item{padding:5px 0}
 .standalone-graph-page{display:flex;flex-direction:column;min-height:calc(100vh - 36px)}
 .standalone-graph-page .page-header{flex:0 0 auto;margin-bottom:10px}
 .standalone-graph-page .page-header p{margin-bottom:0}
