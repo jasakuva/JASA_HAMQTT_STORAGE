@@ -52,6 +52,7 @@ _AGGREGATION_METHODS = {"avg", "min", "max", "first", "last", "sum", "counter_de
 AggregationInterval = Literal["15m", "1h"]
 AggregationMethod = Literal["avg", "min", "max", "first", "last", "sum", "counter_delta"]
 _MAX_HISTORY_PAGE_SIZE = 500
+_MAX_RAW_HISTORY_PAGE_SIZE = 50_000
 _MAX_AGGREGATED_BUCKETS = 10_000
 _STATEMENT_TIMEOUT_MS = 30_000
 
@@ -60,7 +61,7 @@ def _parse_history_timestamp(value: str | None, name: str) -> datetime | None:
     if value is None:
         return None
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must be an ISO-8601 timestamp") from exc
     if parsed.tzinfo is None:
@@ -130,7 +131,7 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
             FROM source_samples
         ), bucket_range AS (
             SELECT date_bin(
-                       (:step_seconds || ' seconds')::interval,
+                       make_interval(secs => :step_seconds),
                        :cursor_time,
                        TIMESTAMPTZ '1970-01-01 00:00:00+00'
                    ) AS first_bucket
@@ -138,16 +139,16 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
             SELECT generate_series(
                 bucket_range.first_bucket,
                 date_bin(
-                    (:step_seconds || ' seconds')::interval,
-                    :end_time - (:step_seconds || ' seconds')::interval,
+                    make_interval(secs => :step_seconds),
+                    :end_time - make_interval(secs => :step_seconds),
                     TIMESTAMPTZ '1970-01-01 00:00:00+00'
                 ),
-                (:step_seconds || ' seconds')::interval
+                make_interval(secs => :step_seconds)
             ) AS bucket_start
             FROM bucket_range
         ), grouped AS (
             SELECT date_bin(
-                       (:step_seconds || ' seconds')::interval,
+                       make_interval(secs => :step_seconds),
                        samples.observed_at,
                        TIMESTAMPTZ '1970-01-01 00:00:00+00'
                    ) AS bucket_start,
@@ -161,7 +162,7 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
             GROUP BY 1
         )
         SELECT buckets.bucket_start,
-               buckets.bucket_start + (:step_seconds || ' seconds')::interval AS bucket_end,
+               buckets.bucket_start + make_interval(secs => :step_seconds) AS bucket_end,
                grouped.value,
                COALESCE(grouped.sample_count, 0) AS sample_count,
                COALESCE(grouped.valid_sample_count, 0) AS valid_sample_count,
@@ -312,7 +313,7 @@ def get_home_assistant_history(entity_id: str, limit: int = 100) -> list[dict]:
         entity = session.scalar(select(HAEntity).where(HAEntity.entity_id == entity_id))
         if not entity:
             return []
-        limit = max(1, min(limit, _MAX_HISTORY_PAGE_SIZE))
+        limit = max(1, min(limit, _MAX_RAW_HISTORY_PAGE_SIZE))
         rows = session.scalars(select(HAStateHistory).where(HAStateHistory.ha_entity_id == entity.id).order_by(HAStateHistory.observed_at.desc()).limit(limit)).all()
         return [{"observed_at": _iso(row.observed_at), "state": row.state_text, "numeric": row.state_numeric, "boolean": row.state_boolean, "attributes": _redact(row.attributes)} for row in rows]
 

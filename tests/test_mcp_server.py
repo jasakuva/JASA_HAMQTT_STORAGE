@@ -1,6 +1,7 @@
-import pytest
 from datetime import UTC, datetime
 from types import SimpleNamespace
+
+import pytest
 
 
 def test_mcp_module_imports_and_registers_read_only_server():
@@ -47,6 +48,37 @@ def test_mcp_limits_are_clamped(monkeypatch):
     mcp_server.search_objects("sensor", 999999)
     assert captured
     assert captured[0]._limit_clause.value == 500
+
+
+def test_raw_history_allows_more_than_500_rows(monkeypatch):
+    mcp_server = pytest.importorskip("hamqtt_store.mcp_server")
+    captured = []
+
+    class FakeScalars:
+        def all(self):
+            return []
+
+    class FakeSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def scalar(self, statement):
+            return SimpleNamespace(id=1)
+
+        def scalars(self, statement):
+            captured.append(statement)
+            return FakeScalars()
+
+    monkeypatch.setattr(mcp_server, "_require_read_access", lambda: None)
+    monkeypatch.setattr(mcp_server, "SessionLocal", FakeSession)
+
+    mcp_server.get_home_assistant_history("sensor.test", 10_000)
+
+    assert captured
+    assert captured[-1]._limit_clause.value == 10_000
 
 
 def test_history_timestamp_is_normalized_to_utc():
@@ -116,6 +148,7 @@ def test_history_aggregation_query_is_server_side_and_bounded(monkeypatch):
     assert result["items"] == []
     assert "generate_series" in executed[1][0]
     assert "date_bin" in executed[1][0]
+    assert "make_interval(secs" in executed[1][0]
     assert executed[1][1]["page_size"] == 21
     assert executed[0][0] == "SET LOCAL statement_timeout = '30000ms'"
     assert executed[0][1] is None
