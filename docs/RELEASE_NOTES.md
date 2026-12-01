@@ -1,27 +1,30 @@
-# HA MQTT Store 0.3.5-rc2
+# HA MQTT Store 0.3.5-rc3
 
-Release date: 2026-11-11
+Release date: 2026-12-01
 
-## Release candidate 2
+## Release candidate 3
 
-This prerelease is published from the `feature-autoupdate` branch. It does not
-move the stable `latest` container tag.
+This prerelease includes the MCP history aggregation regression fix from commit
+`99d53ae`, published from the `feature-autoupdate` branch. It does not move the
+stable `latest` container tag.
 
 ### Included changes
 
-- Application updates and restoration of earlier versions use
-  `deploy/update-from-github.sh <immutable-version>`; database backup/recovery
-  remains a separate workflow.
-- Published container images use the immutable `0.3.5-rc2` tag; `latest` remains
+- Fixed PostgreSQL aggregation interval construction by using
+  `make_interval(secs => :step_seconds)` with `date_bin` and `generate_series`.
+- Preserved the dedicated `get_home_assistant_history_aggregated` MCP contract
+  for `15m` and `1h` intervals, timezone-aware timestamps, supported aggregation
+  methods, and cursor pagination.
+- Raised the backwards-compatible raw history limit from 500 to 50,000 rows.
+- Published container images use the immutable `0.3.5-rc3` tag; `latest` remains
   pointed at the newest stable release.
 
 ### Validation
 
-- 70 Python tests passed.
-- Python compilation passed.
-- Documentation validation passed.
-- Root Compose configuration rendered successfully.
-- `git diff --check` passed.
+- 55 Python tests passed; 10 MCP tests were skipped because the local Python
+  environment has an incompatible MCP package API.
+- Python compilation, repository validation, Compose validation, and
+  `git diff --check` passed.
 
 ---
 

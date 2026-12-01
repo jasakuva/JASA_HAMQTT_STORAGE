@@ -12,9 +12,37 @@ HA MQTT Store is a Python/Flask application for collecting Home Assistant and MQ
 
 > **Current status:** Active development. The local dashboard, live MQTT/HA tiles, historical graphs, CSV export, authentication, and core ingestion workflows are implemented. Production hardening, advanced MQTT decoders, retention jobs, and several HA/linking workflows remain planned.
 
-> **Current release:** **0.3.5-rc2** is the current prerelease from the `feature-autoupdate` branch. It adds the immediate-save GitHub prerelease preference and a selectable list of eligible releases on the Updates page. It is not the stable release; production installations should remain on `0.3.4` until a stable `0.3.5` is published. See [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) and the [0.3.5-rc2 GitHub prerelease](https://github.com/jasakuva/JASA_HAMQTT_STORAGE/releases/tag/v0.3.5-rc2).
+> **Current release:** **0.3.5-rc3** is the current prerelease from the `feature-autoupdate` branch. It includes the MCP history aggregation regression fix and the earlier updater changes. It is not the stable release; production installations should remain on `0.3.4` until a stable `0.3.5` is published. See [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) and the [0.3.5-rc3 GitHub prerelease](https://github.com/jasakuva/JASA_HAMQTT_STORAGE/releases/tag/v0.3.5-rc3).
 
 Repository: [github.com/jasakuva/JASA_HAMQTT_STORAGE](https://github.com/jasakuva/JASA_HAMQTT_STORAGE)
+
+## December 2026 roadmap: reliable operations and better exports
+
+The next planned release is **0.3.6**, focused on making Linux/Docker deployments
+safe and predictable for operators while continuing to improve the data-export
+workflow.
+
+Planned release goals:
+
+- One reliable operator workflow for starting, stopping, restarting, updating,
+  checking status, viewing logs, and diagnosing the HAMQTT stack.
+- Dependency-aware startup that waits for PostgreSQL and Redis, runs migrations,
+  verifies the web health endpoint, and reports clear failures.
+- Safe immutable-image updates that preserve database, application, and backup
+  data and do not affect unrelated containers on the host.
+- Recovery from partially recreated or stale containers, including backup-service
+  restart failures.
+- Host-side diagnostics for HAMQTT services without giving the web application
+  direct access to the Docker socket.
+- A documented and tested Ubuntu recovery procedure for common startup, update,
+  migration, and health-check failures.
+- Continued CSV export improvements, including time-aligned wide-format output,
+  selectable timestamp precision, chronological ordering, and clear handling of
+  missing values.
+
+This roadmap is work in progress. The release will be published only after the
+start, restart, update, migration, backup, and recovery workflows have been
+validated without removing persistent data.
 
 ## Features currently available
 
