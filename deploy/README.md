@@ -82,6 +82,21 @@ jasa_hamqtt_storage/
 `.env` contains generated database and session secrets and is created with mode
 `0600`. Do not publish or share it.
 
+## Recover the application password
+
+If the web password is forgotten, edit `.env` and set both values:
+
+```dotenv
+HAMQTT_ADMIN_USERNAME=admin
+HAMQTT_ADMIN_PASSWORD=replace-with-at-least-six-characters
+```
+
+Then restart or update the installation. During web startup, HAMQTT creates the
+single application user if needed, or replaces its username and password. The
+password is stored only as a hash and existing browser sessions are invalidated.
+After signing in successfully, remove both `HAMQTT_ADMIN_*` lines from `.env`
+and restart the web service so the password is not reset on every future start.
+
 The installer stops without changing Docker or filesystem state if
 `./jasa_hamqtt_storage` already exists. Rename or remove that directory manually
 before performing another first installation. Do not remove an active

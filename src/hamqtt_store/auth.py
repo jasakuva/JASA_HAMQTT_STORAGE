@@ -25,6 +25,37 @@ def reset_authentication_if_requested() -> bool:
     return True
 
 
+def configure_admin_from_environment() -> bool:
+    """Create or replace the application administrator from startup settings."""
+    username = settings.admin_username
+    password = settings.admin_password
+    if username is None and password is None:
+        return False
+    if username is None or password is None:
+        raise RuntimeError(
+            "HAMQTT_ADMIN_USERNAME and HAMQTT_ADMIN_PASSWORD must be set together"
+        )
+    username = username.strip()
+    if not valid_credentials(username, password):
+        raise RuntimeError(
+            "HAMQTT_ADMIN_USERNAME must be non-empty and "
+            "HAMQTT_ADMIN_PASSWORD must contain at least 6 characters"
+        )
+
+    with SessionLocal() as session:
+        user = get_user(session)
+        if user is None:
+            user = ApplicationUser(username=username, password_hash="", enabled=True)
+            set_password(user, password)
+            session.add(user)
+        else:
+            user.username = username
+            user.enabled = True
+            set_password(user, password)
+        session.commit()
+    return True
+
+
 def get_user(session):
     return session.scalar(select(ApplicationUser).order_by(ApplicationUser.id))
 

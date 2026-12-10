@@ -369,6 +369,19 @@ packages are private, authenticate first with `docker login ghcr.io`.
 To update or restore an earlier application version, run the deployment script
 directly with an immutable tag. Database backup/recovery remains separate.
 
+### Recovering a forgotten web password
+
+Set both variables in `.env` before starting the web service:
+
+```dotenv
+HAMQTT_ADMIN_USERNAME=admin
+HAMQTT_ADMIN_PASSWORD=replace-with-at-least-six-characters
+```
+
+Startup creates or replaces the single application user, hashes the password,
+and invalidates existing sessions. Remove both variables after logging in, or
+the credentials will be replaced again on every web restart.
+
 For a first installation, build the required images with `update`:
 
 ```bash

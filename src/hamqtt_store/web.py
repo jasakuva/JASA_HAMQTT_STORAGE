@@ -6,7 +6,14 @@ from datetime import UTC, datetime, timedelta
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, send_file, session as flask_session, url_for
 from sqlalchemy import func, or_, select
-from .auth import get_user, password_matches, reset_authentication_if_requested, set_password, valid_credentials
+from .auth import (
+    configure_admin_from_environment,
+    get_user,
+    password_matches,
+    reset_authentication_if_requested,
+    set_password,
+    valid_credentials,
+)
 from .config import settings
 from .services.dashboard_cache import get_dashboard_entities, get_dashboard_messages
 from .services.backup import (
@@ -84,6 +91,7 @@ def wide_export_rows(rows, catalog, object_ids, aggregate_seconds=True):
 
 
 def create_app():
+    configure_admin_from_environment()
     app = Flask(__name__, template_folder="../../templates", static_folder="../../static")
     app.config["SECRET_KEY"] = settings.secret_key
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=max(1, settings.session_days))

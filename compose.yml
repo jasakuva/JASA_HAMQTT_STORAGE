@@ -75,6 +75,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://hamqtt:${POSTGRES_PASSWORD:-hamqtt-local-development-password}@hamqtt-postgres:5432/${POSTGRES_DB:-hamqtt_store}
       SECRET_KEY: ${SECRET_KEY:-change-this-development-secret}
+      HAMQTT_ADMIN_USERNAME: ${HAMQTT_ADMIN_USERNAME:-}
+      HAMQTT_ADMIN_PASSWORD: ${HAMQTT_ADMIN_PASSWORD:-}
       APP_DATA_DIR: /app/data
       REDIS_URL: redis://redis:6379/0
       BACKUP_REPOSITORY_PATH: /var/lib/pgbackrest

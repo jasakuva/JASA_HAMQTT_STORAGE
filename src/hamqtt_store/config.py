@@ -11,6 +11,8 @@ class Settings:
     app_port: int = int(os.getenv("APP_PORT", "8000"))
     secret_key: str = os.getenv("SECRET_KEY", "change-this-development-secret")
     app_data_dir: str = os.getenv("APP_DATA_DIR", "data")
+    admin_username: str | None = os.getenv("HAMQTT_ADMIN_USERNAME") or None
+    admin_password: str | None = os.getenv("HAMQTT_ADMIN_PASSWORD") or None
     session_days: int = int(os.getenv("SESSION_DAYS", "365"))
     session_cookie_secure: bool = os.getenv("SESSION_COOKIE_SECURE", "false").lower() in {"1", "true", "yes"}
     redis_url: str = os.getenv("REDIS_URL", "redis://localhost:6379/0")
