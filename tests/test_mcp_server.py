@@ -97,6 +97,35 @@ def test_history_aggregation_defaults_to_counter_for_energy_units():
     assert mcp_server._aggregation_method("avg", entity) == "avg"
 
 
+def test_history_aggregation_auto_selects_power_integral():
+    mcp_server = pytest.importorskip("hamqtt_store.mcp_server")
+    entity = SimpleNamespace(raw_entity={"attributes": {"device_class": "power", "unit_of_measurement": "kW"}})
+
+    decision = mcp_server._aggregation_decision("auto", entity)
+
+    assert decision["aggregation_method"] == "power_integral"
+    assert decision["detected_sensor_type"] == "power"
+    assert decision["value_unit"] == "kWh"
+
+
+def test_history_aggregation_auto_selects_average_for_temperature():
+    mcp_server = pytest.importorskip("hamqtt_store.mcp_server")
+    entity = SimpleNamespace(raw_entity={"attributes": {"device_class": "temperature", "unit_of_measurement": "°C"}})
+
+    decision = mcp_server._aggregation_decision("auto", entity)
+
+    assert decision["aggregation_method"] == "avg"
+    assert decision["detected_sensor_type"] == "temperature"
+
+
+def test_history_aggregation_rejects_counter_delta_for_power():
+    mcp_server = pytest.importorskip("hamqtt_store.mcp_server")
+    entity = SimpleNamespace(raw_entity={"attributes": {"device_class": "power", "unit_of_measurement": "kW"}})
+
+    with pytest.raises(ValueError, match="incompatible"):
+        mcp_server._aggregation_decision("counter_delta", entity)
+
+
 def test_history_aggregation_rejects_unknown_method():
     mcp_server = pytest.importorskip("hamqtt_store.mcp_server")
     entity = SimpleNamespace(raw_entity={"attributes": {}})
@@ -105,11 +134,27 @@ def test_history_aggregation_rejects_unknown_method():
         mcp_server._aggregation_method("median", entity)
 
 
-def test_aggregated_history_requires_explicit_interval(monkeypatch):
+def test_aggregated_history_accepts_daily_level(monkeypatch):
     mcp_server = pytest.importorskip("hamqtt_store.mcp_server")
     monkeypatch.setattr(mcp_server, "_require_read_access", lambda: None)
 
-    with pytest.raises(ValueError, match="interval"):
+    class FakeSession:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def scalar(self, statement): return None
+
+    monkeypatch.setattr(mcp_server, "SessionLocal", FakeSession)
+    result = mcp_server.get_home_assistant_history_aggregated(
+        "sensor.test", "2026-11-08T00:00:00Z", "2026-11-09T00:00:00Z", "1d"
+    )
+    assert result == {"items": [], "next_cursor": None}
+
+
+def test_aggregated_history_rejects_unknown_level(monkeypatch):
+    mcp_server = pytest.importorskip("hamqtt_store.mcp_server")
+    monkeypatch.setattr(mcp_server, "_require_read_access", lambda: None)
+
+    with pytest.raises(ValueError, match="aggregation_level"):
         mcp_server.get_home_assistant_history_aggregated(
             "sensor.test",
             "2026-11-08T00:00:00Z",
@@ -152,3 +197,8 @@ def test_history_aggregation_query_is_server_side_and_bounded(monkeypatch):
     assert executed[1][1]["page_size"] == 21
     assert executed[0][0] == "SET LOCAL statement_timeout = '30000ms'"
     assert executed[0][1] is None
+
+
+def test_aggregation_supports_long_history_limit():
+    mcp_server = pytest.importorskip("hamqtt_store.mcp_server")
+    assert mcp_server._MAX_AGGREGATED_BUCKETS == 100_000

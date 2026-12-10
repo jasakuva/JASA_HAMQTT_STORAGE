@@ -47,13 +47,13 @@ def _iso(value: Any):
     return value.isoformat() if isinstance(value, datetime) else value
 
 
-_AGGREGATION_INTERVALS = {"15m": 900, "1h": 3600}
-_AGGREGATION_METHODS = {"avg", "min", "max", "first", "last", "sum", "counter_delta"}
-AggregationInterval = Literal["15m", "1h"]
-AggregationMethod = Literal["avg", "min", "max", "first", "last", "sum", "counter_delta"]
+_AGGREGATION_INTERVALS = {"15m": 900, "1h": 3600, "1d": 86400}
+_AGGREGATION_METHODS = {"auto", "avg", "min", "max", "first", "last", "sum", "counter_delta", "power_integral"}
+AggregationInterval = Literal["15m", "1h", "1d"]
+AggregationMethod = Literal["auto", "avg", "min", "max", "first", "last", "sum", "counter_delta", "power_integral"]
 _MAX_HISTORY_PAGE_SIZE = 500
 _MAX_RAW_HISTORY_PAGE_SIZE = 50_000
-_MAX_AGGREGATED_BUCKETS = 10_000
+_MAX_AGGREGATED_BUCKETS = 100_000
 _STATEMENT_TIMEOUT_MS = 30_000
 
 
@@ -73,13 +73,58 @@ def _history_page_size(value: int) -> int:
     return max(1, min(int(value), _MAX_HISTORY_PAGE_SIZE))
 
 
+def _sensor_metadata(entity: Any) -> dict:
+    attributes = (entity.raw_entity or {}).get("attributes") or {}
+    unit = str(attributes.get("unit_of_measurement") or "").strip().lower()
+    device_class = str(attributes.get("device_class") or "").strip().lower()
+    state_class = str(attributes.get("state_class") or "").strip().lower()
+    if device_class == "power" or unit in {"w", "kw", "mw"}:
+        detected_type = "power"
+        default_method = "power_integral"
+        value_unit = "kWh"
+        reason = f"device_class={device_class or 'unknown'}, unit_of_measurement={unit or 'unknown'}"
+    elif device_class == "energy" or state_class == "total_increasing" or unit in {"wh", "kwh", "mwh"}:
+        detected_type = "cumulative_energy"
+        default_method = "counter_delta"
+        value_unit = "kWh" if unit in {"wh", "kwh", "mwh"} else unit or "kWh"
+        reason = f"device_class={device_class or 'unknown'}, state_class={state_class or 'unknown'}, unit_of_measurement={unit or 'unknown'}"
+    elif device_class == "temperature" or unit in {"°c", "c", "degc"}:
+        detected_type = "temperature"
+        default_method = "avg"
+        value_unit = attributes.get("unit_of_measurement") or "°C"
+        reason = f"device_class={device_class or 'unknown'}, unit_of_measurement={unit or 'unknown'}"
+    else:
+        detected_type = "numeric"
+        default_method = "avg"
+        value_unit = attributes.get("unit_of_measurement")
+        reason = f"numeric fallback; device_class={device_class or 'unknown'}, unit_of_measurement={unit or 'unknown'}"
+    return {"unit": unit, "detected_type": detected_type, "default_method": default_method,
+            "value_unit": value_unit, "reason": reason}
+
+
+def _aggregation_decision(method: str | None, entity: Any) -> dict:
+    metadata = _sensor_metadata(entity)
+    requested = method or "auto"
+    if requested not in _AGGREGATION_METHODS:
+        raise ValueError(f"aggregation_method must be one of {sorted(_AGGREGATION_METHODS)}")
+    selected = metadata["default_method"] if requested == "auto" else requested
+    incompatible = {
+        "counter_delta": {"power"},
+        "power_integral": {"cumulative_energy", "temperature", "numeric"},
+    }
+    if selected in incompatible and metadata["detected_type"] in incompatible[selected]:
+        raise ValueError(
+            f"aggregation_method={selected} is incompatible with detected sensor type "
+            f"{metadata['detected_type']}; recommended method is {metadata['default_method']}"
+        )
+    result_unit = "kWh" if selected in {"counter_delta", "power_integral"} else metadata["value_unit"]
+    return {"aggregation_method": selected, "selection_mode": "auto" if requested == "auto" else "explicit",
+            "selection_reason": metadata["reason"], "detected_sensor_type": metadata["detected_type"],
+            "value_unit": result_unit, "source_unit": metadata["unit"], "power_unit": metadata["unit"]}
+
+
 def _aggregation_method(method: str | None, entity: Any) -> str:
-    if method is not None:
-        if method not in _AGGREGATION_METHODS:
-            raise ValueError(f"aggregation_method must be one of {sorted(_AGGREGATION_METHODS)}")
-        return method
-    unit = ((entity.raw_entity or {}).get("attributes") or {}).get("unit_of_measurement", "")
-    return "counter_delta" if unit.lower() in {"wh", "kwh", "mwh", "bytes", "l"} else "avg"
+    return _aggregation_decision(method, entity)["aggregation_method"]
 
 
 def _aggregate_query(method: str) -> str:
@@ -91,13 +136,14 @@ def _aggregate_query(method: str) -> str:
         "first": "(array_agg(samples.state_numeric ORDER BY samples.observed_at ASC))[1]",
         "last": "(array_agg(samples.state_numeric ORDER BY samples.observed_at DESC))[1]",
         "counter_delta": "sum(CASE WHEN samples.delta_value > 0 THEN samples.delta_value ELSE 0 END)",
+        "power_integral": "sum(samples.state_numeric * :power_scale * EXTRACT(EPOCH FROM (LEAST(COALESCE(samples.next_observed_at, :end_time), samples.bucket_start + make_interval(secs => :step_seconds)) - GREATEST(samples.observed_at, samples.bucket_start, :start_time))) / 3600.0)",
     }
     return aggregate[method]
 
 
 def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
                         interval: str, method: str, page_size: int,
-                        cursor: str | None) -> dict:
+                        cursor: str | None, power_unit: str | None = None) -> dict:
     step_seconds = _AGGREGATION_INTERVALS[interval]
     bucket_count = max(1, int((end - start).total_seconds() + step_seconds - 1) // step_seconds)
     if bucket_count > _MAX_AGGREGATED_BUCKETS:
@@ -108,9 +154,12 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
 
     aggregate_expression = _aggregate_query(method)
     delta_expression = "source_samples.state_numeric - lag(source_samples.state_numeric) OVER (ORDER BY source_samples.observed_at)" if method == "counter_delta" else "NULL"
+    duration_expression = "source_samples.next_observed_at" if method == "power_integral" else "NULL"
+    power_scale = {"w": 0.001, "kw": 1.0, "mw": 1000.0}.get(power_unit, 1.0)
     statement = text(f"""
         WITH source_samples AS (
-            SELECT observed_at, state_numeric
+            SELECT observed_at, state_numeric,
+                   lead(observed_at) OVER (ORDER BY observed_at) AS next_observed_at
             FROM ha_state_history
             WHERE ha_entity_id = :entity_id
               AND observed_at < :end_time
@@ -126,7 +175,7 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
                   )
               )
         ), samples AS (
-            SELECT observed_at, state_numeric,
+            SELECT observed_at, state_numeric, next_observed_at, {duration_expression} AS duration_seconds,
                    {delta_expression} AS delta_value
             FROM source_samples
         ), bucket_range AS (
@@ -149,7 +198,7 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
         ), grouped AS (
             SELECT date_bin(
                        make_interval(secs => :step_seconds),
-                       samples.observed_at,
+                       CASE WHEN :method_is_power AND samples.observed_at < :start_time THEN :start_time ELSE samples.observed_at END,
                        TIMESTAMPTZ '1970-01-01 00:00:00+00'
                    ) AS bucket_start,
                    {aggregate_expression} AS value,
@@ -157,8 +206,21 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
                    count(*) FILTER (WHERE samples.state_numeric IS NOT NULL) AS valid_sample_count,
                    count(*) FILTER (WHERE samples.delta_value > 0) AS valid_delta_count,
                    max(samples.observed_at) AS last_observed_at
-            FROM samples
-            WHERE samples.observed_at >= :start_time
+            FROM (
+                SELECT samples.*, date_bin(
+                    make_interval(secs => :step_seconds),
+                    CASE WHEN :method_is_power AND samples.observed_at < :start_time
+                         THEN :start_time ELSE samples.observed_at END,
+                    TIMESTAMPTZ '1970-01-01 00:00:00+00'
+                ) AS bucket_start
+                FROM samples
+            ) AS samples
+            WHERE (
+                samples.observed_at >= :start_time
+                OR (:method_is_power AND samples.next_observed_at > :start_time)
+            )
+              AND samples.observed_at < :end_time
+               AND (samples.next_observed_at IS NULL OR samples.next_observed_at > samples.observed_at)
             GROUP BY 1
         )
         SELECT buckets.bucket_start,
@@ -181,6 +243,8 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
         "cursor_time": cursor_time,
         "step_seconds": step_seconds,
         "page_size": page_size + 1,
+        "power_scale": power_scale,
+        "method_is_power": method == "power_integral",
     }).mappings().all()
     has_more = len(rows) > page_size
     rows = rows[:page_size]
@@ -193,7 +257,10 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
             "bucket_end": _iso(row["bucket_end"]),
             "value": row["value"],
             "interval": interval,
+            "aggregation_level": interval,
             "aggregation_method": method,
+            "value_unit": "kWh" if method in {"counter_delta", "power_integral"} else None,
+            "value_type": "energy_consumption" if method in {"counter_delta", "power_integral"} else "numeric",
             "sample_count": sample_count,
             "valid_sample_count": valid_count,
             "valid_delta_count": int(row["valid_delta_count"] or 0),
@@ -206,6 +273,7 @@ def _aggregated_history(session, entity_id: int, start: datetime, end: datetime,
     return {
         "items": items,
         "interval": interval,
+        "aggregation_level": interval,
         "aggregation_method": method,
         "start": _iso(start),
         "end": _iso(end),
@@ -323,21 +391,25 @@ def get_home_assistant_history_aggregated(
     entity_id: str,
     start: str,
     end: str,
-    interval: AggregationInterval,
+    aggregation_level: AggregationInterval = "1h",
     aggregation_method: AggregationMethod | None = None,
     cursor: str | None = None,
     page_size: int = 100,
+    interval: AggregationInterval | None = None,
 ) -> dict:
     """Return PostgreSQL-aggregated Home Assistant history.
 
     Required arguments are ``entity_id``, timezone-aware ISO-8601 ``start`` and
-    ``end``, and ``interval`` (exactly ``15m`` or ``1h``). Optional aggregation
-    methods are ``avg``, ``min``, ``max``, ``first``, ``last``, ``sum``, and
-    ``counter_delta``. Use ``cursor`` to fetch the next page.
+    ``end``. ``aggregation_level`` selects ``15m``, ``1h``, or ``1d`` buckets;
+    the old ``interval`` argument remains accepted as a compatibility alias.
+    ``aggregation_method`` may be ``auto``, ``counter_delta``,
+    ``power_integral``, ``avg``, ``min``, ``max``, ``first``, ``last``, or
+    ``sum``. Use ``cursor`` to fetch the next page.
     """
     _require_read_access()
-    if interval not in _AGGREGATION_INTERVALS:
-        raise ValueError("interval must be one of ['15m', '1h']")
+    selected_level = interval or aggregation_level
+    if selected_level not in _AGGREGATION_INTERVALS:
+        raise ValueError("aggregation_level must be one of ['15m', '1h', '1d']")
     start_time = _parse_history_timestamp(start, "start")
     end_time = _parse_history_timestamp(end, "end")
     if start_time is None or end_time is None or end_time <= start_time:
@@ -346,8 +418,16 @@ def get_home_assistant_history_aggregated(
         entity = session.scalar(select(HAEntity).where(HAEntity.entity_id == entity_id))
         if not entity:
             return {"items": [], "next_cursor": None}
-        method = _aggregation_method(aggregation_method, entity)
-        return _aggregated_history(session, entity.id, start_time, end_time, interval, method, _history_page_size(page_size), cursor)
+        decision = _aggregation_decision(aggregation_method, entity)
+        result = _aggregated_history(
+            session, entity.id, start_time, end_time, selected_level,
+            decision["aggregation_method"], _history_page_size(page_size), cursor,
+            decision["power_unit"],
+        )
+        result.update({key: decision[key] for key in (
+            "selection_mode", "selection_reason", "detected_sensor_type", "value_unit", "source_unit",
+        )})
+        return result
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
