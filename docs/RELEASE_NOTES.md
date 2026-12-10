@@ -1,3 +1,40 @@
+# HA MQTT Store 0.3.5-rc4
+
+Release date: 2026-12-10
+
+## Release candidate 4
+
+This prerelease extends the MCP history aggregation introduced in the 0.3.5
+release-candidate line. It is published from the `feature-autoupdate` branch and
+does not move the stable `latest` container tag.
+
+### Included changes
+
+- Added one adaptive aggregated-history MCP contract with `aggregation_level`
+  values `15m`, `1h`, and `1d`; the previous `interval` argument remains a
+  compatibility alias.
+- Added `aggregation_method=auto`, which selects `counter_delta` for cumulative
+  energy, `power_integral` for W/kW/MW power sensors, and `avg` for temperature
+  and other numeric sensors.
+- Added power-to-energy integration so power history can be returned as kWh
+  consumption for each bucket.
+- MCP responses now report the detected sensor type, selected method, selection
+  reason, source unit, result unit, and value type for AI clients.
+- Raised the aggregated bucket safety limit to 100,000 while retaining cursor
+  pagination and a maximum page size of 500.
+- Added tests for power, cumulative-energy, temperature, invalid method choices,
+  daily aggregation, and long-history limits.
+- Published container images use the immutable `0.3.5-rc4` tag; `latest` remains
+  pointed at the newest stable release.
+
+### Validation
+
+- 55 Python tests passed; MCP tests remain skipped locally because the installed
+  MCP package does not expose the expected `MCPServer` API.
+- Python compilation, documentation validation, and `git diff --check` passed.
+
+---
+
 # HA MQTT Store 0.3.5-rc3
 
 Release date: 2026-12-01

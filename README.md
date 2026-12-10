@@ -12,7 +12,7 @@ HA MQTT Store is a Python/Flask application for collecting Home Assistant and MQ
 
 > **Current status:** Active development. The local dashboard, live MQTT/HA tiles, historical graphs, CSV export, authentication, and core ingestion workflows are implemented. Production hardening, advanced MQTT decoders, retention jobs, and several HA/linking workflows remain planned.
 
-> **Current release:** **0.3.5-rc3** is the current prerelease from the `feature-autoupdate` branch. It includes the MCP history aggregation regression fix and the earlier updater changes. It is not the stable release; production installations should remain on `0.3.4` until a stable `0.3.5` is published. See [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) and the [0.3.5-rc3 GitHub prerelease](https://github.com/jasakuva/JASA_HAMQTT_STORAGE/releases/tag/v0.3.5-rc3).
+> **Current release:** **0.3.5-rc4** is the current prerelease from the `feature-autoupdate` branch. It includes adaptive MCP history aggregation for `15m`, `1h`, and `1d` levels, automatic sensor-aware method selection, and power-to-energy integration. It is not the stable release; production installations should remain on `0.3.4` until a stable `0.3.5` is published. See [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) and the [0.3.5-rc4 GitHub prerelease](https://github.com/jasakuva/JASA_HAMQTT_STORAGE/releases/tag/v0.3.5-rc4).
 
 Repository: [github.com/jasakuva/JASA_HAMQTT_STORAGE](https://github.com/jasakuva/JASA_HAMQTT_STORAGE)
 
